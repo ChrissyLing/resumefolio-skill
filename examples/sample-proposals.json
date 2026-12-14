@@ -1,0 +1,163 @@
+{
+  "lang": "zh",
+  "candidate": {
+    "name": {
+      "zh": "林明",
+      "en": "Lin Ming"
+    },
+    "role": {
+      "zh": "运营产品 · 商业数据分析",
+      "en": "Operations Product & Business Analytics"
+    },
+    "headline": {
+      "zh": "把一线痛点拆成可验证的工具",
+      "en": "Turning frontline friction into verifiable tools"
+    },
+    "stats": [
+      {
+        "value": "45",
+        "label": {
+          "zh": "ShiftPilot 种子用户",
+          "en": "ShiftPilot Seed Users"
+        }
+      },
+      {
+        "value": "300+",
+        "label": {
+          "zh": "工作坊参与人次",
+          "en": "Workshop Attendees"
+        }
+      },
+      {
+        "value": "3.72",
+        "label": {
+          "zh": "专业绩点 / 4.0",
+          "en": "Major GPA / 4.0"
+        }
+      }
+    ],
+    "orgs": [
+      { "zh": "星云咖啡", "en": "Nebula Coffee" },
+      { "zh": "青岚科技", "en": "Qinglan Tech" },
+      { "zh": "某理工大学", "en": "Sample Univ. of Tech" }
+    ]
+  },
+  "detected_assets": {
+    "has_portrait": false,
+    "has_gallery": false,
+    "suggested_redact_terms": [
+      "内部代号北极星",
+      "内部实验门店B"
+    ]
+  },
+  "proposals": [
+    {
+      "id": "proposal-data-bento",
+      "name": {
+        "zh": "数据叙事 · 国际蓝 Bento",
+        "en": "Data Narrative · Cobalt Bento"
+      },
+      "tagline": {
+        "zh": "模块化 Bento 网格 + 理性国际蓝，突出指标拆解与全栈原型落地力",
+        "en": "Modular Bento tiles with cobalt accents foregrounding analytical rigor and prototyping."
+      },
+      "theme_base": "swiss-bento",
+      "design_tokens": {
+        "palette": {
+          "background": "#f4f6fa",
+          "surface": "#ffffff",
+          "text": "#0f172a",
+          "accent": "#1d4ed8",
+          "accent_secondary": "#0ea5e9",
+          "muted": "#475569"
+        },
+        "typography": "swiss-sans",
+        "radius": 16,
+        "surface_style": "elevated",
+        "density": "balanced",
+        "layout": "bento"
+      },
+      "effects": [
+        "slot-machine",
+        "scroll-progress",
+        "card-tilt"
+      ],
+      "rationale": {
+        "zh": "适合运营产品与商业数据分析候选人：首屏指标、能力矩阵与作品卡分块明确，HR 10 秒即可定位核心亮点。",
+        "en": "Ideal for product & analytics profiles where scannable KPIs, capabilities, and proof cards drive quick review."
+      }
+    },
+    {
+      "id": "proposal-warm-editorial",
+      "name": {
+        "zh": "暖纸专刊 · 编辑部质感",
+        "en": "Warm Paper · Editorial Monograph"
+      },
+      "tagline": {
+        "zh": "米白暖纸与朱砂红点缀，把门店观察到开源工具写成一个完整故事",
+        "en": "Warm ivory paper and vermilion accents framing fieldwork-to-product as an editorial story."
+      },
+      "theme_base": "editorial-warm",
+      "design_tokens": {
+        "palette": {
+          "background": "#f5f1e9",
+          "surface": "#faf7f1",
+          "text": "#29202d",
+          "accent": "#b7432b",
+          "accent_secondary": "#d97757",
+          "muted": "#6e646e"
+        },
+        "typography": "editorial-serif",
+        "radius": 6,
+        "surface_style": "bordered",
+        "density": "airy",
+        "layout": "editorial"
+      },
+      "effects": [
+        "pull-lamp",
+        "stamp",
+        "typewriter-headline"
+      ],
+      "rationale": {
+        "zh": "彻底告别冰冷流水线模板，用杂志社叙事节奏串联一线洞察、方法论与个人代表作。",
+        "en": "Replaces cookie-cutter templates with magazine pacing, linking frontline insights directly to public builds."
+      }
+    },
+    {
+      "id": "proposal-noir-terminal",
+      "name": {
+        "zh": "暗夜终端 · 极客数据台",
+        "en": "Noir Console · Technical Workbench"
+      },
+      "tagline": {
+        "zh": "深炭黑画廊底 + 等宽技术标题 + 冰蓝高亮，强化工程与数据极客气场",
+        "en": "Deep charcoal gallery surface with monospace headers and crisp cyan highlights."
+      },
+      "theme_base": "studio-noir",
+      "design_tokens": {
+        "palette": {
+          "background": "#0c0e13",
+          "surface": "#151922",
+          "text": "#eef2f6",
+          "accent": "#38bdf8",
+          "accent_secondary": "#a78bfa",
+          "muted": "#94a3b8"
+        },
+        "typography": "mono-tech",
+        "radius": 8,
+        "surface_style": "bordered",
+        "density": "compact",
+        "layout": "minimal"
+      },
+      "effects": [
+        "pull-lamp",
+        "custom-cursor",
+        "confetti-contact"
+      ],
+      "rationale": {
+        "zh": "适合偏重工程实现、SQL/Python 工具流与开源项目的展示，深色高对比卡片极具记忆点。",
+        "en": "Tailored for builder-heavy profiles showcasing engineering craft, analytics pipelines, and open-source tools."
+      }
+    }
+  ]
+}

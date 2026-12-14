@@ -1,0 +1,335 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  validate-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Compile Python scripts
+        run: |
+          python3 -m py_compile \
+            resumefolio/scripts/preference_ui.py \
+            resumefolio/scripts/render_portfolio.py
+
+      - name: Validate SKILL.md frontmatter & relative Markdown links
+        run: |
+          python3 - <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+
+          root = Path(".").resolve()
+          skill_md = root / "resumefolio" / "SKILL.md"
+          text = skill_md.read_text(encoding="utf-8")
+          m = re.match(r"^---\n(.*?)\n---\n", text, re.S)
+          assert m, "resumefolio/SKILL.md missing YAML frontmatter"
+          fm = m.group(1)
+          assert re.search(r"(?m)^name:\s*resumefolio\s*$", fm), "SKILL.md frontmatter must declare name: resumefolio"
+          assert re.search(r"(?m)^description:\s*.+$", fm), "SKILL.md frontmatter missing description"
+
+          md_files = [root / "README.md", root / "CHANGELOG.md", *sorted((root / "resumefolio").rglob("*.md"))]
+          link_re = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
+          missing = []
+          for mf in md_files:
+              content = mf.read_text(encoding="utf-8")
+              # Strip fenced code blocks before checking links
+              stripped = re.sub(r"```.*?```", "", content, flags=re.S)
+              for raw_target in link_re.findall(stripped):
+                  target = raw_target.strip().split()[0]
+                  if target.startswith(("http://", "https://", "mailto:", "#")):
+                      continue
+                  target_path = target.split("#", 1)[0]
+                  if not target_path:
+                      continue
+                  resolved = (mf.parent / target_path).resolve()
+                  if not resolved.exists():
+                      missing.append(f"{mf.relative_to(root)} -> {target}")
+
+          if missing:
+              print("Broken relative Markdown links:\n" + "\n".join(missing), file=sys.stderr)
+              sys.exit(1)
+          print(f"Validated frontmatter and {len(md_files)} Markdown files with zero broken links.")
+          PY
+
+      - name: Test render_portfolio.py matrix & privacy audit gates
+        run: |
+          python3 - <<'PY'
+          import json
+          import subprocess
+          import sys
+          import tempfile
+          from pathlib import Path
+
+          root = Path(".").resolve()
+          renderer = root / "resumefolio" / "scripts" / "render_portfolio.py"
+          sample_json = root / "examples" / "sample-portfolio.json"
+          sample_prefs = root / "examples" / "sample-preferences.json"
+
+          def run_cmd(args, expect_code=0):
+              res = subprocess.run([sys.executable, str(renderer), *args], capture_output=True, text=True)
+              if res.returncode != expect_code:
+                  raise AssertionError(
+                      f"Command {args} exited {res.returncode} (expected {expect_code})\n"
+                      f"STDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}"
+                  )
+              return res
+
+          with tempfile.TemporaryDirectory() as td:
+              tmp = Path(td)
+
+              # 1. Standalone multi-file render
+              out_multi = tmp / "multi"
+              run_cmd([str(sample_json), "-o", str(out_multi)])
+              assert (out_multi / "index.html").is_file()
+              assert (out_multi / "styles.css").is_file()
+              assert (out_multi / "app.js").is_file()
+
+              # 2. --single-file render
+              out_single = tmp / "single.html"
+              run_cmd([str(sample_json), "-o", str(out_single), "--single-file"])
+              single_html = out_single.read_text(encoding="utf-8")
+              assert "<style>" in single_html and "<script>" in single_html
+              assert "林明" in single_html and "Lin Ming" in single_html
+
+              # 3. All 5 themes
+              themes = ["editorial-warm", "editorial-sage", "studio-noir", "swiss-bento", "playful-zine"]
+              for theme in themes:
+                  t_dir = tmp / f"theme-{theme}"
+                  run_cmd([str(sample_json), "-o", str(t_dir), "--theme", theme])
+                  html = (t_dir / "index.html").read_text(encoding="utf-8")
+                  assert f'data-theme="{theme}"' in html
+                  assert f"theme-{theme}" in html
+
+              # 4. All 10 interactive effect hooks
+              all_effects = [
+                  "slot-machine", "custom-cursor", "pull-lamp", "stamp", "polaroid-gallery",
+                  "scroll-progress", "card-tilt", "magnetic-buttons", "typewriter-headline", "confetti-contact",
+              ]
+              data = json.loads(sample_json.read_text(encoding="utf-8"))
+              data["gallery"] = [
+                  {"src": "https://example.com/demo.png", "caption": {"zh": "示例图", "en": "Demo Shot"}}
+              ]
+              gal_json = tmp / "with_gallery.json"
+              gal_json.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+              eff_dir = tmp / "all-effects"
+              run_cmd([str(gal_json), "-o", str(eff_dir), "--effects", ",".join(all_effects)])
+              eff_html = (eff_dir / "index.html").read_text(encoding="utf-8")
+              for eff in all_effects:
+                  assert f"effect-{eff}" in eff_html, f"Missing effect class effect-{eff}"
+              assert "data-slot-widget" in eff_html
+              assert "id=\"custom-cursor\"" in eff_html
+              assert "data-pull-lamp" in eff_html
+              assert "data-stamp-toggle" in eff_html
+              assert "polaroid-gallery" in eff_html
+              assert "data-scroll-progress" in eff_html
+              assert "data-typewriter" in eff_html
+              assert "data-confetti-trigger" in eff_html
+
+              # 5. Phone default blocking + --allow-phone
+              test_phone = "138" + "0013" + "8000"
+              phone_data = json.loads(sample_json.read_text(encoding="utf-8"))
+              phone_data["contact"]["summary"] = {"zh": f"联系电话 {test_phone}", "en": f"Call {test_phone}"}
+              phone_json = tmp / "phone.json"
+              phone_json.write_text(json.dumps(phone_data, ensure_ascii=False), encoding="utf-8")
+              run_cmd([str(phone_json), "-o", str(tmp / "phone-blocked")], expect_code=1)
+              assert not (tmp / "phone-blocked").exists()
+              run_cmd([str(phone_json), "-o", str(tmp / "phone-allowed"), "--allow-phone"], expect_code=0)
+              assert (tmp / "phone-allowed" / "index.html").is_file()
+
+              # 6. --redact blocking
+              run_cmd([str(sample_json), "-o", str(tmp / "redact-blocked"), "--redact", "星云咖啡"], expect_code=1)
+
+              # 7. --audit-only PASS & FAIL
+              run_cmd([str(sample_json), "--audit-only"], expect_code=0)
+              bad_data = json.loads(sample_json.read_text(encoding="utf-8"))
+              bad_data["hero"]["summary"] = {"zh": "🔴 未脱敏内容", "en": "🔴 Confidential"}
+              bad_json = tmp / "bad_marker.json"
+              bad_json.write_text(json.dumps(bad_data, ensure_ascii=False), encoding="utf-8")
+              run_cmd([str(bad_json), "--audit-only"], expect_code=1)
+
+              # 8. --preferences examples/sample-preferences.json
+              pref_dir = tmp / "with-sample-prefs"
+              run_cmd([str(sample_json), "-o", str(pref_dir), "--preferences", str(sample_prefs)], expect_code=0)
+              pref_css = (pref_dir / "styles.css").read_text(encoding="utf-8")
+              assert "#f3f6fb" in pref_css and "#1e40af" in pref_css
+
+          print("All render_portfolio.py matrix & audit checks PASSED.")
+          PY
+
+      - name: Test preference_ui.py HTTP round-trip & upload integration
+        run: |
+          python3 - <<'PY'
+          import base64
+          import json
+          import re
+          import shutil
+          import subprocess
+          import sys
+          import tempfile
+          import urllib.error
+          import urllib.request
+          from pathlib import Path
+
+          root = Path(".").resolve()
+          studio = root / "resumefolio" / "scripts" / "preference_ui.py"
+          renderer = root / "resumefolio" / "scripts" / "render_portfolio.py"
+          sample_proposals = root / "examples" / "sample-proposals.json"
+          sample_portfolio = root / "examples" / "sample-portfolio.json"
+          opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+          TINY_PNG_B64 = (
+              "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk"
+              "+A8AAQUBAScY42YAAAAASUVORK5CYII="
+          )
+
+          with tempfile.TemporaryDirectory() as td:
+              work = Path(td) / "work"
+              work.mkdir()
+              shutil.copy(sample_proposals, work / "proposals.json")
+
+              try:
+                  # 1. Start daemon with --port 0
+                  start = subprocess.run(
+                      [sys.executable, str(studio), str(work), "--daemon", "--no-browser", "--port", "0"],
+                      capture_output=True, text=True, check=True
+                  )
+                  m = re.search(r"URL:\s*(http://127\.0\.0\.1:\d+)", start.stdout)
+                  assert m, f"Missing URL in daemon output: {start.stdout}"
+                  base_url = m.group(1)
+
+                  # 2. GET /api/health, /, /api/proposals
+                  with opener.open(f"{base_url}/api/health", timeout=5) as resp:
+                      assert resp.status == 200
+                      health = json.loads(resp.read().decode("utf-8"))
+                      assert health["status"] == "ok"
+                      assert health["has_proposals_file"] is True
+
+                  with opener.open(f"{base_url}/", timeout=5) as resp:
+                      assert resp.status == 200
+                      studio_html = resp.read().decode("utf-8")
+                      assert "ResumeFolio" in studio_html
+
+                  with opener.open(f"{base_url}/api/proposals", timeout=5) as resp:
+                      assert resp.status == 200
+                      props = json.loads(resp.read().decode("utf-8"))
+                      assert len(props["proposals_data"]["proposals"]) == 3
+
+                  # 3. POST /api/upload valid PNG -> GET /uploads/...
+                  up_req = urllib.request.Request(
+                      f"{base_url}/api/upload",
+                      data=json.dumps({
+                          "slot": "portrait",
+                          "filename": "lin-ming.png",
+                          "data_url": f"data:image/png;base64,{TINY_PNG_B64}",
+                      }).encode("utf-8"),
+                      headers={"Content-Type": "application/json", "Origin": base_url},
+                      method="POST",
+                  )
+                  with opener.open(up_req, timeout=5) as resp:
+                      assert resp.status == 200
+                      up_res = json.loads(resp.read().decode("utf-8"))
+                      assert up_res["status"] == "ok"
+                      portrait_rel = up_res["path"]
+                      portrait_url = up_res["url"]
+
+                  with opener.open(f"{base_url}{portrait_url}", timeout=5) as resp:
+                      assert resp.status == 200
+                      assert resp.read().startswith(b"\x89PNG")
+
+                  # 4. Unsafe SVG rejection
+                  bad_svg = base64.b64encode(b'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>').decode()
+                  svg_req = urllib.request.Request(
+                      f"{base_url}/api/upload",
+                      data=json.dumps({
+                          "slot": "logos",
+                          "filename": "evil.svg",
+                          "data_url": f"data:image/svg+xml;base64,{bad_svg}",
+                      }).encode("utf-8"),
+                      headers={"Content-Type": "application/json", "Origin": base_url},
+                      method="POST",
+                  )
+                  try:
+                      opener.open(svg_req, timeout=5)
+                      raise AssertionError("Unsafe SVG was unexpectedly accepted")
+                  except urllib.error.HTTPError as err:
+                      assert err.code == 400
+
+                  # 5. POST /api/confirm
+                  confirm_payload = {
+                      "selected_proposal_id": "proposal-data-bento",
+                      "theme_base": "swiss-bento",
+                      "design_tokens": props["proposals_data"]["proposals"][0]["design_tokens"],
+                      "effects": ["slot-machine", "scroll-progress"],
+                      "custom_effects_note": "",
+                      "language": {"mode": "bilingual", "default_lang": "zh"},
+                      "modules": {
+                          "about": True, "experience": True, "skills": True,
+                          "projects": True, "ai_qa": True, "gallery": False, "contact": True,
+                      },
+                      "assets": {
+                          "use_portrait": True,
+                          "auto_fetch_logos": True,
+                          "use_gallery": False,
+                          "uploaded": {"portrait": portrait_rel, "gallery": [], "logos": []},
+                      },
+                      "privacy": {"allow_phone": False, "redact_terms": ["内部代号北极星"]},
+                      "reference_urls": [],
+                      "freeform_notes": "",
+                      "build_mode": "renderer",
+                  }
+                  cf_req = urllib.request.Request(
+                      f"{base_url}/api/confirm",
+                      data=json.dumps(confirm_payload).encode("utf-8"),
+                      headers={"Content-Type": "application/json", "Origin": base_url},
+                      method="POST",
+                  )
+                  with opener.open(cf_req, timeout=5) as resp:
+                      assert resp.status == 200
+                      cf_res = json.loads(resp.read().decode("utf-8"))
+                      assert cf_res["status"] == "ok"
+
+                  # 6. --wait-only
+                  wait_res = subprocess.run(
+                      [sys.executable, str(studio), str(work), "--wait-only", "--wait-timeout", "5"],
+                      capture_output=True, text=True, check=True
+                  )
+                  assert "CONFIRMED:" in wait_res.stdout
+
+                  # 7. --export-html
+                  offline_html = Path(td) / "offline.html"
+                  subprocess.run(
+                      [sys.executable, str(studio), str(work), "--export-html", str(offline_html)],
+                      capture_output=True, text=True, check=True
+                  )
+                  assert offline_html.is_file() and "studio-bootstrap" in offline_html.read_text(encoding="utf-8")
+
+                  # 8. render_portfolio.py --preferences copies uploaded portrait into images/uploaded/
+                  site_out = Path(td) / "site"
+                  subprocess.run(
+                      [
+                          sys.executable, str(renderer), str(sample_portfolio),
+                          "-o", str(site_out), "--preferences", str(work / "preferences.json")
+                      ],
+                      capture_output=True, text=True, check=True
+                  )
+                  expected_img = site_out / "images" / "uploaded" / "portrait" / Path(portrait_rel).name
+                  assert expected_img.is_file(), f"Expected uploaded portrait copied to {expected_img}"
+                  rendered_html = (site_out / "index.html").read_text(encoding="utf-8")
+                  assert f"images/uploaded/portrait/{Path(portrait_rel).name}" in rendered_html
+              finally:
+                  subprocess.run([sys.executable, str(studio), str(work), "--shutdown"], check=False)
+
+          print("All preference_ui.py HTTP round-trip & upload checks PASSED.")
+          PY

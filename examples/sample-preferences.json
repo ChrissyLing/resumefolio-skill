@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "status": "confirmed",
+  "confirmed_at": "2026-12-14T14:00:00Z",
+  "proposals_sha256": "ee4381b0f2483af928e94a740438e1362d9a4a92f6725bd71a5c40fb3911cf0d",
+  "selected_proposal_id": "custom",
+  "theme_base": "swiss-bento",
+  "design_tokens": {
+    "palette": {
+      "background": "#f3f6fb",
+      "surface": "#ffffff",
+      "text": "#0f172a",
+      "accent": "#1e40af",
+      "accent_secondary": "#0891b2",
+      "muted": "#475569"
+    },
+    "typography": "swiss-sans",
+    "radius": 14,
+    "surface_style": "elevated",
+    "density": "balanced",
+    "layout": "bento"
+  },
+  "effects": [
+    "slot-machine",
+    "scroll-progress",
+    "typewriter-headline",
+    "confetti-contact"
+  ],
+  "custom_effects_note": "",
+  "language": {
+    "mode": "bilingual",
+    "default_lang": "zh"
+  },
+  "modules": {
+    "about": true,
+    "experience": true,
+    "skills": true,
+    "projects": true,
+    "ai_qa": true,
+    "gallery": false,
+    "contact": true
+  },
+  "assets": {
+    "use_portrait": false,
+    "auto_fetch_logos": true,
+    "use_gallery": false
+  },
+  "privacy": {
+    "allow_phone": false,
+    "redact_terms": [
+      "内部代号北极星",
+      "内部实验门店B"
+    ]
+  },
+  "reference_urls": [],
+  "freeform_notes": "",
+  "build_mode": "renderer"
+}

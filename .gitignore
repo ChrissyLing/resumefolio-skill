@@ -1,0 +1,34 @@
+# Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+
+# Local Studio runtime & user-uploaded personal assets
+.preference_ui.lock
+uploads/
+preferences.json
+proposals.json
+portfolio.json
+dist/
+build/
+
+# Personal resumes, photos & sensitive drafts (never commit real user data)
+*.pdf
+*.docx
+*.doc
+*.jpg
+*.jpeg
+*.png
+*.webp
+*.gif
+!docs/images/*.png
+!docs/images/*.jpg
+
+# OS & editor junk
+.DS_Store
+._*
+Thumbs.db
+.vscode/
+.idea/
